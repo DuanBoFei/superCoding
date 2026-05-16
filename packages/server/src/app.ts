@@ -3,6 +3,8 @@ import type { Database } from 'sql.js';
 import modelsRouter from './routes/models.js';
 import sessionsRouter from './routes/sessions.js';
 import chatRouter from './routes/chat.js';
+import projectsRouter from './routes/projects.js';
+import filesRouter from './routes/files.js';
 
 export function createApp(getDb?: () => Database) {
   const app = express();
@@ -19,6 +21,8 @@ export function createApp(getDb?: () => Database) {
   app.use('/api/models', modelsRouter);
   app.use('/api/sessions', sessionsRouter);
   app.use('/api/chat', chatRouter);
+  app.use('/api/projects', projectsRouter);
+  app.use('/api/projects', filesRouter); // files routes are under /api/projects/:projectId/files
 
   // 404 handler for unknown routes
   app.use((_req, res) => {
