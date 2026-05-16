@@ -93,7 +93,7 @@ describe('Chat Routes', () => {
 
     expect(res.status).toBe(400);
     expect(res.body).toHaveProperty('error');
-    expect(res.body.error).toMatch(/text/i);
+    expect(res.body.error).toMatch(/required/i);
   });
 
   // ============================================================
@@ -119,7 +119,7 @@ describe('Chat Routes', () => {
 
     expect(res.status).toBe(400);
     expect(res.body).toHaveProperty('error');
-    expect(res.body.error).toMatch(/model/i);
+    expect(res.body.error).toMatch(/required/i);
   });
 
   // ============================================================

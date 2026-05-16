@@ -18,7 +18,7 @@ vi.mock('../openai.js', () => ({
 vi.mock('../deepseek.js', () => ({
   DeepSeekProvider: vi.fn().mockImplementation(() => ({
     name: 'deepseek',
-    models: ['deepseek-v3'],
+    models: ['deepseek-v4-pro', 'deepseek-v4-flash'],
   })),
 }));
 
@@ -29,7 +29,7 @@ test('ModelRouter.route returns correct provider', () => {
   const router = new ModelRouter();
   expect(router.route('gpt-4o').name).toBe('openai');
   expect(router.route('claude-sonnet-4-6').name).toBe('anthropic');
-  expect(router.route('deepseek-v3').name).toBe('deepseek');
+  expect(router.route('deepseek-v4-pro').name).toBe('deepseek');
 });
 
 // Test 2: Route throws for unknown model

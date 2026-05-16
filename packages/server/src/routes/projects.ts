@@ -1,5 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { ProjectService } from '../services/ProjectService.js';
+import { createProjectSchema } from '../lib/validation.js';
 
 const router = Router();
 
@@ -13,16 +14,15 @@ function getService(req: Request): ProjectService {
 
 // POST /api/projects — create a new project
 router.post('/', (req: Request, res: Response) => {
+  const parsed = createProjectSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.issues[0].message });
+    return;
+  }
+
   try {
     const svc = getService(req);
-    const { name, description } = req.body as { name?: string; description?: string };
-
-    if (!name || !name.trim()) {
-      res.status(400).json({ error: 'Project name is required' });
-      return;
-    }
-
-    const project = svc.create(name, description);
+    const project = svc.create(parsed.data.name, parsed.data.description);
     res.status(201).json({ data: project });
   } catch (err: any) {
     res.status(500).json({ error: err.message });

@@ -1,5 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { FileService } from '../services/FileService.js';
+import { uploadFileSchema } from '../lib/validation.js';
 
 const router = Router();
 
@@ -13,27 +14,29 @@ function getService(req: Request): FileService {
 
 // POST /api/projects/:projectId/files — upload a file to a project
 router.post('/:projectId/files', (req: Request, res: Response) => {
+  const parsed = uploadFileSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.issues[0].message });
+    return;
+  }
+
   try {
     const svc = getService(req);
     const { projectId } = req.params;
-    const { filename, content, mimeType, sizeBytes } = req.body as {
-      filename?: string;
-      content?: string;
-      mimeType?: string;
-      sizeBytes?: number;
-    };
+    const { filename, content, mimeType } = parsed.data;
 
-    // Decode base64 content if provided
     let decodedContent = '';
+    let sizeBytes = parsed.data.sizeBytes ?? 0;
     if (content) {
       decodedContent = Buffer.from(content, 'base64').toString('utf-8');
+      if (!sizeBytes) sizeBytes = decodedContent.length;
     }
 
     const file = svc.upload(projectId, {
-      filename: filename || '',
-      mimeType: mimeType || 'text/plain',
+      filename,
+      mimeType,
       content: decodedContent,
-      sizeBytes: sizeBytes ?? decodedContent.length,
+      sizeBytes,
     });
 
     res.status(201).json({ data: file });

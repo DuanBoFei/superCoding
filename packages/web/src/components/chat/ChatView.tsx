@@ -1,5 +1,6 @@
 import { useChatStore } from '../../stores/chatStore.js';
 import { useModelStore } from '../../stores/modelStore.js';
+import { useSessionStore } from '../../stores/sessionStore.js';
 import { MessageList } from './MessageList.js';
 import { ChatInput } from './ChatInput.js';
 import { ModelSelector } from './ModelSelector.js';
@@ -12,9 +13,20 @@ export function ChatView() {
   const abortStream = useChatStore((s) => s.abortStream);
   const setError = useChatStore((s) => s.setError);
   const selectedModel = useModelStore((s) => s.selectedModel);
+  const currentSessionId = useSessionStore((s) => s.currentSessionId);
+  const newSession = useSessionStore((s) => s.newSession);
 
-  function handleSend(text: string) {
-    sendMessage(text, selectedModel);
+  async function handleSend(text: string) {
+    // Auto-create a session if none is active
+    let sessionId = currentSessionId;
+    if (!sessionId) {
+      await newSession();
+      // After creating, get the new session ID from the store
+      sessionId = useSessionStore.getState().currentSessionId;
+    }
+    if (sessionId) {
+      sendMessage(text, selectedModel);
+    }
   }
 
   function handleAbort() {

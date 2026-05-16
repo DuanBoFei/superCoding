@@ -25,7 +25,13 @@ export const useSessionStore = create<SessionState>((set, get) => ({
     set({ isLoading: true });
     try {
       const sessions = await api.fetchSessions();
-      set({ sessions, isLoading: false });
+      const { currentSessionId } = get();
+      // Auto-select the most recent session if none is active
+      const newCurrentId = currentSessionId ?? (sessions.length > 0 ? sessions[0].id : null);
+      set({ sessions, currentSessionId: newCurrentId, isLoading: false });
+      if (newCurrentId && newCurrentId !== currentSessionId) {
+        useChatStore.setState({ currentSessionId: newCurrentId });
+      }
     } catch (err) {
       set({ isLoading: false });
       throw err;

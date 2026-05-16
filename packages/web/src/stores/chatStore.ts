@@ -100,7 +100,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
     // Create SSE connection and get reader
     const conn = createSSEConnection(
       `/api/chat/${encodeURIComponent(currentSessionId)}`,
-      { message: text, model },
+      { text, model },
     );
 
     const reader = conn.stream.getReader();

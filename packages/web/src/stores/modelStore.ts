@@ -13,7 +13,7 @@ interface ModelState {
 
 export const useModelStore = create<ModelState>((set, get) => ({
   availableModels: [],
-  selectedModel: 'claude-sonnet-4-6',
+  selectedModel: 'deepseek-v4-pro',
   isLoading: false,
 
   setModel: (modelId: string) => {
@@ -36,7 +36,7 @@ export const useModelStore = create<ModelState>((set, get) => ({
         availableModels: models,
         isLoading: false,
         // Set selectedModel to first model if not already set
-        selectedModel: currentSelected || (models.length > 0 ? models[0].id : 'claude-sonnet-4-6'),
+        selectedModel: currentSelected || (models.length > 0 ? models[0].id : 'deepseek-v4-pro'),
       });
     } catch {
       set({ isLoading: false });

@@ -4,7 +4,7 @@ import type { SSEEvent } from '@claude-web/shared';
 
 export class DeepSeekProvider implements ModelProvider {
   name = 'deepseek';
-  models = ['deepseek-v3'];
+  models = ['deepseek-v4-pro', 'deepseek-v4-flash'];
   private client: OpenAI;
 
   constructor(apiKey?: string) {

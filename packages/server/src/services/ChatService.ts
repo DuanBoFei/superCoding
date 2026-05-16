@@ -2,25 +2,15 @@ import type { SSEEvent, ProjectFile, ArtifactData } from '@claude-web/shared';
 import type { Database } from 'sql.js';
 import type { AgentEngine } from '../agent/AgentEngine.js';
 import type { ChatMessage } from '../providers/types.js';
+import type { CompactionService } from './CompactionService.js';
 import { v4 as uuidv4 } from 'uuid';
+import { queryAll, queryOne, runQuery } from '../db/connection.js';
 
-/**
- * ChatService manages the full send flow:
- *   persist messages -> stream -> persist result.
- *
- * On each call to send():
- *   1. Validate inputs (non-empty text, existing session)
- *   2. Save the user message to the database
- *   3. Load conversation history + project files
- *   4. Stream from the AgentEngine
- *   5. Buffer all SSE events, extract artifacts & token usage
- *   6. On 'done': persist the assistant message
- *   7. Yield all events back to the caller
- */
 export class ChatService {
   constructor(
     private agentEngine: AgentEngine,
-    private getDb: () => Database
+    private getDb: () => Database,
+    private compactionService?: CompactionService
   ) {}
 
   async *send(
@@ -29,52 +19,48 @@ export class ChatService {
     model: string,
     projectId?: string
   ): AsyncGenerator<SSEEvent> {
-    // 1. Validate: text must not be empty
     if (!text || text.trim().length === 0) {
       throw new Error('Text cannot be empty');
     }
 
     const db = this.getDb();
 
-    // 2. Validate: session must exist
-    const sessionCheck = db.exec(
-      "SELECT id FROM sessions WHERE id = '" + sessionId + "'"
-    );
-    if (!sessionCheck || sessionCheck.length === 0 || sessionCheck[0].values.length === 0) {
+    // Validate session exists
+    const sessionRow = queryOne(db, 'SELECT id FROM sessions WHERE id = ?', [sessionId]);
+    if (!sessionRow) {
       throw new Error(`Session not found: ${sessionId}`);
     }
 
-    // 3. Save user message
+    // Save user message
     const userMessageId = uuidv4();
     const createdAt = new Date().toISOString();
-    db.run(
-      "INSERT INTO messages (id, session_id, role, content, artifacts, token_usage, created_at) VALUES ('" +
-        userMessageId + "', '" + sessionId + "', 'user', '" +
-        text.replace(/'/g, "''") + "', '[]', NULL, '" + createdAt + "')"
+    runQuery(
+      db,
+      'INSERT INTO messages (id, session_id, role, content, artifacts, token_usage, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      [userMessageId, sessionId, 'user', text, '[]', null, createdAt]
     );
 
-    // 4. Load conversation history (all messages for this session ordered by time)
-    const historyResult = db.exec(
-      "SELECT role, content FROM messages WHERE session_id = '" + sessionId + "' ORDER BY created_at ASC"
+    // Load conversation history
+    const historyRows = queryAll(
+      db,
+      'SELECT role, content FROM messages WHERE session_id = ? ORDER BY created_at ASC',
+      [sessionId]
     );
-    const messages: ChatMessage[] = [];
-    if (historyResult && historyResult.length > 0) {
-      for (const row of historyResult[0].values) {
-        messages.push({
-          role: row[0] as ChatMessage['role'],
-          content: row[1] as string,
-        });
-      }
-    }
+    const messages: ChatMessage[] = historyRows.map((row) => ({
+      role: row[0] as ChatMessage['role'],
+      content: row[1] as string,
+    }));
 
-    // 5. Load project files if projectId is provided
+    // Load project files if projectId is provided
     let projectFiles: ProjectFile[] | undefined;
     if (projectId) {
-      const filesResult = db.exec(
-        "SELECT id, project_id, filename, mime_type, content, size_bytes, created_at FROM project_files WHERE project_id = '" + projectId + "'"
+      const filesRows = queryAll(
+        db,
+        'SELECT id, project_id, filename, mime_type, content, size_bytes, created_at FROM project_files WHERE project_id = ?',
+        [projectId]
       );
-      if (filesResult && filesResult.length > 0) {
-        projectFiles = filesResult[0].values.map((row: any[]) => ({
+      if (filesRows.length > 0) {
+        projectFiles = filesRows.map((row: any[]) => ({
           id: row[0],
           projectId: row[1],
           filename: row[2],
@@ -86,23 +72,20 @@ export class ChatService {
       }
     }
 
-    // 6. Call AgentEngine.run()
+    // Call AgentEngine.run()
     const stream = this.agentEngine.run(messages, { model }, projectFiles);
 
-    // 7. Buffer all SSE events and extract assistant message metadata
-    const events: SSEEvent[] = [];
+    // Track assistant message metadata while streaming events immediately
     const contentParts: string[] = [];
     const artifactBuffers = new Map<number, { lang: string; contentParts: string[] }>();
     const finalizedArtifacts: ArtifactData[] = [];
     let doneUsage: { input: number; output: number } | null = null;
+    let hadDone = false;
 
     for await (const event of stream) {
-      events.push(event);
-
       switch (event.type) {
         case 'text_delta':
           contentParts.push(event.content);
-          // Also feed into active (unfinalized) artifact buffers
           for (const [, buf] of artifactBuffers) {
             buf.contentParts.push(event.content);
           }
@@ -129,36 +112,43 @@ export class ChatService {
 
         case 'done':
           doneUsage = event.usage;
-          break;
-
-        case 'error':
-          // Error events are passed through; no further processing needed
+          hadDone = true;
           break;
       }
+
+      // Yield each event immediately for true streaming
+      yield event;
     }
 
-    // 8. Use finalized artifacts
-    const artifacts = finalizedArtifacts;
-
-    // 9. On done: save assistant message
-    if (doneUsage) {
+    // Save assistant message after stream completes
+    if (hadDone && doneUsage) {
       const assistantContent = contentParts.join('');
       const assistantId = uuidv4();
       const assistantCreatedAt = new Date().toISOString();
-      const artifactsJson = JSON.stringify(artifacts).replace(/'/g, "''");
-      const usageJson = JSON.stringify(doneUsage).replace(/'/g, "''");
+      const artifactsJson = JSON.stringify(finalizedArtifacts);
+      const usageJson = JSON.stringify(doneUsage);
 
-      db.run(
-        "INSERT INTO messages (id, session_id, role, content, artifacts, token_usage, created_at) VALUES ('" +
-          assistantId + "', '" + sessionId + "', 'assistant', '" +
-          assistantContent.replace(/'/g, "''") + "', '" + artifactsJson + "', '" +
-          usageJson + "', '" + assistantCreatedAt + "')"
+      runQuery(
+        db,
+        'INSERT INTO messages (id, session_id, role, content, artifacts, token_usage, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        [assistantId, sessionId, 'assistant', assistantContent, artifactsJson, usageJson, assistantCreatedAt]
       );
-    }
 
-    // 10. Yield all events to the caller
-    for (const event of events) {
-      yield event;
+      // Update session timestamp
+      runQuery(
+        db,
+        'UPDATE sessions SET updated_at = ? WHERE id = ?',
+        [assistantCreatedAt, sessionId]
+      );
+
+      // Trigger compaction if message count exceeds threshold
+      if (this.compactionService) {
+        try {
+          await this.compactionService.compact(sessionId);
+        } catch {
+          // Compaction failure is non-fatal — the chat already succeeded
+        }
+      }
     }
   }
 }

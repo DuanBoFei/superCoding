@@ -7,7 +7,7 @@ describe('modelStore', () => {
     // Reset store state before each test
     useModelStore.setState({
       availableModels: [],
-      selectedModel: 'claude-sonnet-4-6',
+      selectedModel: 'deepseek-v4-pro',
       isLoading: false,
     });
     vi.stubGlobal('fetch', vi.fn());
@@ -19,7 +19,7 @@ describe('modelStore', () => {
 
   test('modelStore initializes with default model', () => {
     const { selectedModel } = useModelStore.getState();
-    expect(selectedModel).toBe('claude-sonnet-4-6');
+    expect(selectedModel).toBe('deepseek-v4-pro');
   });
 
   test('modelStore initializes with empty availableModels', () => {
@@ -38,7 +38,7 @@ describe('modelStore', () => {
   });
 
   test('modelStore.setModel accepts valid model IDs', () => {
-    const models = ['claude-sonnet-4-6', 'claude-opus-4-7', 'gpt-4o', 'deepseek-v3'];
+    const models = ['deepseek-v4-pro', 'claude-opus-4-7', 'gpt-4o', 'deepseek-v4-pro'];
 
     for (const id of models) {
       useModelStore.getState().setModel(id);
@@ -48,7 +48,7 @@ describe('modelStore', () => {
 
   test('modelStore.fetchModels populates availableModels from API', async () => {
     const mockModels: ModelInfo[] = [
-      { id: 'claude-sonnet-4-6', name: 'Claude Sonnet 4.6', provider: 'anthropic' },
+      { id: 'deepseek-v4-pro', name: 'Claude Sonnet 4.6', provider: 'anthropic' },
       { id: 'gpt-4o', name: 'GPT-4o', provider: 'openai' },
     ];
 
@@ -68,7 +68,7 @@ describe('modelStore', () => {
 
   test('modelStore.fetchModels sets selectedModel to first model when empty', async () => {
     const mockModels: ModelInfo[] = [
-      { id: 'claude-sonnet-4-6', name: 'Claude Sonnet 4.6', provider: 'anthropic' },
+      { id: 'deepseek-v4-pro', name: 'Claude Sonnet 4.6', provider: 'anthropic' },
       { id: 'gpt-4o', name: 'GPT-4o', provider: 'openai' },
     ];
 
@@ -85,12 +85,12 @@ describe('modelStore', () => {
     await useModelStore.getState().fetchModels();
 
     const state = useModelStore.getState();
-    expect(state.selectedModel).toBe('claude-sonnet-4-6');
+    expect(state.selectedModel).toBe('deepseek-v4-pro');
   });
 
   test('modelStore.fetchModels does not overwrite selectedModel if already set', async () => {
     const mockModels: ModelInfo[] = [
-      { id: 'claude-sonnet-4-6', name: 'Claude Sonnet 4.6', provider: 'anthropic' },
+      { id: 'deepseek-v4-pro', name: 'Claude Sonnet 4.6', provider: 'anthropic' },
       { id: 'gpt-4o', name: 'GPT-4o', provider: 'openai' },
     ];
 
@@ -112,7 +112,7 @@ describe('modelStore', () => {
 
   test('modelStore.fetchModels sets isLoading during fetch', async () => {
     const mockModels: ModelInfo[] = [
-      { id: 'claude-sonnet-4-6', name: 'Claude Sonnet 4.6', provider: 'anthropic' },
+      { id: 'deepseek-v4-pro', name: 'Claude Sonnet 4.6', provider: 'anthropic' },
     ];
 
     let resolveFetch!: (value: Response) => void;

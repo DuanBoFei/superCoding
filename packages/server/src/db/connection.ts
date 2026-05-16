@@ -1,6 +1,29 @@
-import initSqlJs, { Database, SqlJsStatic } from 'sql.js';
+import initSqlJs, { Database, SqlJsStatic, SqlValue, BindParams } from 'sql.js';
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'fs';
 import { dirname } from 'path';
+
+export function queryAll(db: Database, sql: string, params: BindParams = []): SqlValue[][] {
+  const stmt = db.prepare(sql);
+  try {
+    stmt.bind(params);
+    const rows: SqlValue[][] = [];
+    while (stmt.step()) {
+      rows.push(stmt.get());
+    }
+    return rows;
+  } finally {
+    stmt.free();
+  }
+}
+
+export function queryOne(db: Database, sql: string, params: BindParams = []): SqlValue[] | null {
+  const rows = queryAll(db, sql, params);
+  return rows.length > 0 ? rows[0] : null;
+}
+
+export function runQuery(db: Database, sql: string, params: BindParams = []): void {
+  db.run(sql, params);
+}
 
 let SQL: SqlJsStatic | null = null;
 let dbInstance: Database | null = null;

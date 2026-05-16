@@ -1,12 +1,9 @@
 import { Router, Request, Response } from 'express';
 import { SessionService } from '../services/SessionService.js';
+import { createSessionSchema } from '../lib/validation.js';
 
 const router = Router();
 
-/**
- * Get the SessionService instance from app.locals.
- * The DB factory is stored on the Express app when createApp(getDb) is called.
- */
 function getService(req: Request): SessionService {
   const getDb = req.app.locals.getDb;
   if (!getDb) {
@@ -17,10 +14,15 @@ function getService(req: Request): SessionService {
 
 // POST /api/sessions — create a new session
 router.post('/', (req: Request, res: Response) => {
+  const parsed = createSessionSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.issues[0].message });
+    return;
+  }
+
   try {
     const svc = getService(req);
-    const { projectId } = req.body as { projectId?: string };
-    const session = svc.create(projectId);
+    const session = svc.create(parsed.data.projectId);
     res.status(201).json({ data: session });
   } catch (err: any) {
     res.status(500).json({ error: err.message });
