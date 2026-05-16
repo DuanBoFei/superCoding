@@ -41,6 +41,9 @@ describe('chatStore', () => {
       error: null,
       currentSessionId: null,
       _abortController: null,
+      _artifactBuffers: {},
+      _artifactOrder: [],
+      _streamReader: null,
     });
     vi.stubGlobal('fetch', vi.fn());
   });
@@ -248,5 +251,87 @@ describe('chatStore', () => {
   test('setSessionId updates currentSessionId', () => {
     useChatStore.getState().setSessionId('abc-123');
     expect(useChatStore.getState().currentSessionId).toBe('abc-123');
+  });
+
+  test('chatStore adds artifact to assistant message on artifact_end', async () => {
+    const events: SSEEvent[] = [
+      { type: 'text_delta', content: 'Here is some code:\n' },
+      { type: 'artifact_start', lang: 'typescript', position: 0 },
+      { type: 'text_delta', content: 'const x = 1;\nconst y = 2;' },
+      { type: 'artifact_end', lang: 'typescript', position: 0 },
+      { type: 'text_delta', content: '\nThat was some code.' },
+      { type: 'done', usage: { input: 10, output: 20 } },
+    ];
+
+    vi.stubGlobal('fetch', createSSEMockFetch(events));
+    useChatStore.getState().setSessionId('session-1');
+
+    await useChatStore.getState().sendMessage('Write code', 'claude-3');
+
+    const state = useChatStore.getState();
+    expect(state.messages).toHaveLength(2);
+
+    const assistantMsg = state.messages[1];
+    expect(assistantMsg.role).toBe('assistant');
+    expect(assistantMsg.content).toContain('Here is some code:');
+    expect(assistantMsg.content).toContain('That was some code.');
+
+    // Should have the artifact
+    expect(assistantMsg.artifacts).toHaveLength(1);
+    expect(assistantMsg.artifacts[0]).toEqual({
+      lang: 'typescript',
+      content: 'const x = 1;\nconst y = 2;',
+    });
+  });
+
+  test('chatStore handles multiple artifacts in one message', async () => {
+    const events: SSEEvent[] = [
+      { type: 'artifact_start', lang: 'typescript', position: 0 },
+      { type: 'text_delta', content: 'const a = 1;' },
+      { type: 'artifact_end', lang: 'typescript', position: 0 },
+      { type: 'text_delta', content: '\n' },
+      { type: 'artifact_start', lang: 'python', position: 1 },
+      { type: 'text_delta', content: 'print("hello")' },
+      { type: 'artifact_end', lang: 'python', position: 1 },
+      { type: 'done', usage: { input: 5, output: 15 } },
+    ];
+
+    vi.stubGlobal('fetch', createSSEMockFetch(events));
+    useChatStore.getState().setSessionId('session-1');
+
+    await useChatStore.getState().sendMessage('Write two things', 'claude-3');
+
+    const state = useChatStore.getState();
+    const assistantMsg = state.messages[1];
+
+    expect(assistantMsg.artifacts).toHaveLength(2);
+    expect(assistantMsg.artifacts[0]).toEqual({
+      lang: 'typescript',
+      content: 'const a = 1;',
+    });
+    expect(assistantMsg.artifacts[1]).toEqual({
+      lang: 'python',
+      content: 'print("hello")',
+    });
+  });
+
+  test('_artifactBuffers is cleaned up after artifact_end', async () => {
+    const events: SSEEvent[] = [
+      { type: 'artifact_start', lang: 'typescript', position: 0 },
+      { type: 'text_delta', content: 'const x = 1;' },
+      { type: 'artifact_end', lang: 'typescript', position: 0 },
+      { type: 'done', usage: { input: 5, output: 5 } },
+    ];
+
+    vi.stubGlobal('fetch', createSSEMockFetch(events));
+    useChatStore.getState().setSessionId('session-1');
+
+    await useChatStore.getState().sendMessage('Code please', 'claude-3');
+
+    const state = useChatStore.getState();
+    // _artifactBuffers should not have the finalized artifact position
+    const buffers = (state as any)._artifactBuffers;
+    expect(buffers).toBeDefined();
+    expect(buffers[0]).toBeUndefined();
   });
 });

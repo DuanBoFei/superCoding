@@ -1,6 +1,8 @@
 import { useChatStore } from '../../stores/chatStore.js';
+import { useModelStore } from '../../stores/modelStore.js';
 import { MessageList } from './MessageList.js';
 import { ChatInput } from './ChatInput.js';
+import { ModelSelector } from './ModelSelector.js';
 
 export function ChatView() {
   const messages = useChatStore((s) => s.messages);
@@ -9,9 +11,10 @@ export function ChatView() {
   const sendMessage = useChatStore((s) => s.sendMessage);
   const abortStream = useChatStore((s) => s.abortStream);
   const setError = useChatStore((s) => s.setError);
+  const selectedModel = useModelStore((s) => s.selectedModel);
 
   function handleSend(text: string) {
-    sendMessage(text, 'claude-sonnet-4-6');
+    sendMessage(text, selectedModel);
   }
 
   function handleAbort() {
@@ -24,6 +27,11 @@ export function ChatView() {
 
   return (
     <div className="flex flex-col h-full">
+      {/* Header bar */}
+      <div className="flex items-center justify-between px-4 py-2 border-b border-gray-200">
+        <ModelSelector />
+      </div>
+
       {/* Error banner */}
       {error && (
         <div className="flex items-center justify-between bg-red-50 border-b border-red-200 px-4 py-2">

@@ -1,4 +1,5 @@
 import type { Message } from '@claude-web/shared';
+import { ArtifactCard } from '../artifact/ArtifactCard.js';
 
 export interface MessageBubbleProps {
   message: Message;
@@ -112,6 +113,20 @@ export function MessageBubble({ message, isStreaming }: MessageBubbleProps) {
               </span>
             )}
           </>
+        )}
+
+        {/* Artifact cards */}
+        {!isUser && message.artifacts && message.artifacts.length > 0 && (
+          <div className="mt-3 space-y-2">
+            {message.artifacts.map((artifact, idx) => (
+              <ArtifactCard
+                key={idx}
+                lang={artifact.lang}
+                content={artifact.content}
+                isStreaming={false}
+              />
+            ))}
+          </div>
         )}
 
         {/* Token usage */}

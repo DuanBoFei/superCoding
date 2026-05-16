@@ -1,6 +1,6 @@
 import { describe, test, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import type { Message } from '@claude-web/shared';
+import type { Message, ModelInfo } from '@claude-web/shared';
 
 // We track the current mock store state so tests can override it
 let mockState: {
@@ -22,6 +22,22 @@ vi.mock('../../../stores/chatStore.js', () => ({
   },
 }));
 
+// Mock modelStore
+let mockModelState: {
+  availableModels: ModelInfo[];
+  selectedModel: string;
+  isLoading: boolean;
+  fetchModels: ReturnType<typeof vi.fn>;
+  setModel: ReturnType<typeof vi.fn>;
+};
+
+vi.mock('../../../stores/modelStore.js', () => ({
+  useModelStore: (selector?: (state: typeof mockModelState) => unknown) => {
+    if (selector) return selector(mockModelState);
+    return mockModelState;
+  },
+}));
+
 // Dynamic import so the mock is set up before module loads
 const ChatViewModule = await import('../ChatView.js');
 const { ChatView } = ChatViewModule;
@@ -38,6 +54,16 @@ describe('ChatView', () => {
       clearMessages: vi.fn(),
       setError: vi.fn(),
       setSessionId: vi.fn(),
+    };
+    mockModelState = {
+      availableModels: [
+        { id: 'claude-sonnet-4-6', name: 'Claude Sonnet 4.6', provider: 'anthropic' },
+        { id: 'gpt-4o', name: 'GPT-4o', provider: 'openai' },
+      ],
+      selectedModel: 'claude-sonnet-4-6',
+      isLoading: false,
+      fetchModels: vi.fn().mockResolvedValue(undefined),
+      setModel: vi.fn(),
     };
     Element.prototype.scrollIntoView = vi.fn();
   });

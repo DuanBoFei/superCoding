@@ -162,4 +162,73 @@ describe('MessageBubble', () => {
     const content = screen.getByText(/Plain text/);
     expect(content).toBeInTheDocument();
   });
+
+  test('renders artifact cards below message content', () => {
+    const msg = createMessage({
+      role: 'assistant',
+      content: 'Here is the code:',
+      artifacts: [
+        { lang: 'typescript', content: 'const x: number = 1;' },
+      ],
+    });
+    const { container } = render(
+      <MessageBubble message={msg} isStreaming={false} />,
+    );
+
+    // Message content should be visible
+    expect(screen.getByText(/Here is the code/)).toBeInTheDocument();
+
+    // Artifact card should be present — look for language label
+    expect(screen.getByText('TypeScript')).toBeInTheDocument();
+
+    // Code should be visible in the artifact
+    const codeElement = container.querySelector('code');
+    expect(codeElement).toBeInTheDocument();
+    expect(codeElement!.textContent).toContain('const x');
+  });
+
+  test('renders multiple artifact cards', () => {
+    const msg = createMessage({
+      role: 'assistant',
+      content: 'Multiple code blocks:',
+      artifacts: [
+        { lang: 'typescript', content: 'const a = 1;' },
+        { lang: 'python', content: 'print("hi")' },
+      ],
+    });
+    render(<MessageBubble message={msg} isStreaming={false} />);
+
+    // Both language labels should be visible
+    expect(screen.getByText('TypeScript')).toBeInTheDocument();
+    expect(screen.getByText('Python')).toBeInTheDocument();
+  });
+
+  test('does not render artifact section when artifacts array is empty', () => {
+    const msg = createMessage({
+      role: 'assistant',
+      content: 'No artifacts here',
+      artifacts: [],
+    });
+    const { container } = render(
+      <MessageBubble message={msg} isStreaming={false} />,
+    );
+
+    // No artifact language labels should appear
+    expect(screen.queryByText('TypeScript')).toBeNull();
+    expect(screen.queryByText('Python')).toBeNull();
+  });
+
+  test('renders user message without artifact section even with artifacts', () => {
+    const msg = createMessage({
+      role: 'user',
+      content: 'User message',
+      artifacts: [{ lang: 'typescript', content: 'code' }],
+    });
+    const { container } = render(
+      <MessageBubble message={msg} isStreaming={false} />,
+    );
+
+    // User messages should not show artifact cards (only assistant)
+    expect(screen.queryByText('TypeScript')).toBeNull();
+  });
 });

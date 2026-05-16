@@ -7,12 +7,21 @@ function generateId(): string {
   return `msg-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
 }
 
+interface ArtifactBuffer {
+  lang: string;
+  content: string;
+}
+
 interface ChatState {
   messages: Message[];
   isStreaming: boolean;
   error: string | null;
   currentSessionId: string | null;
   _streamReader: ReadableStreamDefaultReader<SSEEvent> | null;
+  /** Track in-progress artifacts by position. Keyed by position number. */
+  _artifactBuffers: Record<number, ArtifactBuffer>;
+  /** Stack of artifact positions — the last one is the innermost active artifact. */
+  _artifactOrder: number[];
 
   sendMessage: (text: string, model: string) => Promise<void>;
   abortStream: () => void;
@@ -27,6 +36,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
   error: null,
   currentSessionId: null,
   _streamReader: null,
+  _artifactBuffers: {},
+  _artifactOrder: [],
 
   setSessionId: (id: string) => {
     set({ currentSessionId: id });
@@ -37,7 +48,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
   },
 
   clearMessages: () => {
-    set({ messages: [], error: null });
+    set({ messages: [], error: null, _artifactBuffers: {}, _artifactOrder: [] });
   },
 
   abortStream: () => {
@@ -45,7 +56,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
     if (_streamReader) {
       _streamReader.cancel('User aborted').catch(() => {});
     }
-    set({ isStreaming: false, _streamReader: null });
+    set({ isStreaming: false, _streamReader: null, _artifactBuffers: {}, _artifactOrder: [] });
   },
 
   sendMessage: async (text: string, model: string) => {
@@ -82,6 +93,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
 
     set({
       messages: [...get().messages, userMessage, assistantMessage],
+      _artifactBuffers: {},
+      _artifactOrder: [],
     });
 
     // Create SSE connection and get reader
@@ -111,18 +124,69 @@ export const useChatStore = create<ChatState>((set, get) => ({
                 ...last,
                 content: last.content + value.content,
               };
-              set({ messages: updated });
             }
+
+            // Also append to the innermost active artifact if there is one
+            const { _artifactOrder, _artifactBuffers } = state;
+            let newBuffers = _artifactBuffers;
+            if (_artifactOrder.length > 0) {
+              const activePosition = _artifactOrder[_artifactOrder.length - 1];
+              const activeBuffer = _artifactBuffers[activePosition];
+              if (activeBuffer) {
+                newBuffers = {
+                  ..._artifactBuffers,
+                  [activePosition]: {
+                    ...activeBuffer,
+                    content: activeBuffer.content + value.content,
+                  },
+                };
+              }
+            }
+
+            set({ messages: updated, _artifactBuffers: newBuffers });
             break;
           }
 
           case 'artifact_start': {
-            // Full artifact handling will be in T12/T13
+            // Track this artifact position for content collection
+            const artifactState = get();
+            const newBuffers = { ...artifactState._artifactBuffers };
+            newBuffers[value.position] = { lang: value.lang, content: '' };
+            set({
+              _artifactBuffers: newBuffers,
+              _artifactOrder: [...artifactState._artifactOrder, value.position],
+            });
             break;
           }
 
           case 'artifact_end': {
-            // Full artifact handling will be in T12/T13
+            // Finalize the artifact: add to assistant message's artifacts array
+            const artifactState = get();
+            const art = artifactState._artifactBuffers[value.position];
+            if (art) {
+              const updated = [...artifactState.messages];
+              const last = updated[updated.length - 1];
+              if (last && last.role === 'assistant') {
+                updated[updated.length - 1] = {
+                  ...last,
+                  artifacts: [
+                    ...last.artifacts,
+                    { lang: art.lang, content: art.content },
+                  ],
+                };
+                const newBuffers = { ...artifactState._artifactBuffers };
+                delete newBuffers[value.position];
+                // Remove this position from the order stack
+                const newOrder = artifactState._artifactOrder.filter(
+                  (p) => p !== value.position,
+                );
+                set({
+                  messages: updated,
+                  _artifactBuffers: newBuffers,
+                  _artifactOrder: newOrder,
+                });
+              }
+            }
             break;
           }
 
