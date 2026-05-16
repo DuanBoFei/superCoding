@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Sidebar } from '../Sidebar.js';
 import { useSessionStore } from '../../../stores/sessionStore.js';
+import { useProjectStore } from '../../../stores/projectStore.js';
 import type { Session } from '@claude-web/shared';
 
 const mockSession1: Session = {
@@ -44,6 +45,17 @@ describe('Sidebar', () => {
       newSession: vi.fn(),
       switchSession: vi.fn(),
       deleteSession: vi.fn(),
+    } as any);
+    // Mock projectStore actions - ProjectSidebar calls fetchProjects on mount
+    useProjectStore.setState({
+      projects: [],
+      currentProject: null,
+      isLoading: false,
+      fetchProjects: vi.fn(),
+      createProject: vi.fn(),
+      openProject: vi.fn(),
+      uploadFile: vi.fn(),
+      deleteFile: vi.fn(),
     } as any);
     vi.stubGlobal('fetch', vi.fn());
   });

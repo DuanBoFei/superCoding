@@ -20,6 +20,24 @@ vi.mock('../stores/sessionStore.js', () => ({
   },
 }));
 
+// Mock projectStore to prevent fetchProjects() side effects when Sidebar renders ProjectSidebar
+vi.mock('../stores/projectStore.js', () => ({
+  useProjectStore: (selector?: (state: Record<string, unknown>) => unknown) => {
+    const mockState = {
+      projects: [],
+      currentProject: null,
+      isLoading: false,
+      fetchProjects: vi.fn().mockResolvedValue(undefined),
+      createProject: vi.fn().mockResolvedValue(undefined),
+      openProject: vi.fn().mockResolvedValue(undefined),
+      uploadFile: vi.fn().mockResolvedValue(undefined),
+      deleteFile: vi.fn().mockResolvedValue(undefined),
+    };
+    if (selector) return selector(mockState);
+    return mockState;
+  },
+}));
+
 describe('Layout', () => {
   beforeEach(() => {
     Element.prototype.scrollIntoView = vi.fn();

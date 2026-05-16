@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { useSessionStore } from '../../stores/sessionStore.js';
+import { ProjectSidebar } from '../project/ProjectSidebar.js';
 
 /**
  * Format an ISO date string into a Chinese relative time string.
@@ -115,7 +116,7 @@ export function Sidebar() {
         <h2 className="text-xs font-semibold uppercase tracking-wider text-gray-500">
           Projects
         </h2>
-        <div className="mt-2 text-sm text-gray-400">暂无项目</div>
+        <ProjectSidebar />
       </div>
     </aside>
   );
