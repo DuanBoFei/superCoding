@@ -1,0 +1,56 @@
+import { useChatStore } from '../../stores/chatStore.js';
+import { MessageList } from './MessageList.js';
+import { ChatInput } from './ChatInput.js';
+
+export function ChatView() {
+  const messages = useChatStore((s) => s.messages);
+  const isStreaming = useChatStore((s) => s.isStreaming);
+  const error = useChatStore((s) => s.error);
+  const sendMessage = useChatStore((s) => s.sendMessage);
+  const abortStream = useChatStore((s) => s.abortStream);
+  const setError = useChatStore((s) => s.setError);
+
+  function handleSend(text: string) {
+    sendMessage(text, 'claude-sonnet-4-6');
+  }
+
+  function handleAbort() {
+    abortStream();
+  }
+
+  function handleDismissError() {
+    setError(null);
+  }
+
+  return (
+    <div className="flex flex-col h-full">
+      {/* Error banner */}
+      {error && (
+        <div className="flex items-center justify-between bg-red-50 border-b border-red-200 px-4 py-2">
+          <div className="flex items-center gap-2">
+            <span className="text-red-600 text-sm font-medium">Error</span>
+            <span className="text-red-700 text-sm">{error}</span>
+          </div>
+          <button
+            type="button"
+            className="text-red-400 hover:text-red-600 transition-colors"
+            onClick={handleDismissError}
+            aria-label="关闭"
+          >
+            ×
+          </button>
+        </div>
+      )}
+
+      {/* Message list */}
+      <MessageList messages={messages} isStreaming={isStreaming} />
+
+      {/* Chat input */}
+      <ChatInput
+        onSend={handleSend}
+        onAbort={handleAbort}
+        disabled={isStreaming}
+      />
+    </div>
+  );
+}

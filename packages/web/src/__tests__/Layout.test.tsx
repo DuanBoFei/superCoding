@@ -1,9 +1,29 @@
-import { describe, test, expect } from 'vitest';
+import { describe, test, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { Layout } from '../components/layout/Layout.js';
 import { Sidebar } from '../components/layout/Sidebar.js';
 
+// Mock sessionStore to prevent fetchSessions() side effects in Layout tests
+vi.mock('../stores/sessionStore.js', () => ({
+  useSessionStore: (selector?: (state: Record<string, unknown>) => unknown) => {
+    const mockState = {
+      sessions: [],
+      currentSessionId: null,
+      isLoading: false,
+      fetchSessions: vi.fn().mockResolvedValue(undefined),
+      newSession: vi.fn().mockResolvedValue(undefined),
+      switchSession: vi.fn().mockResolvedValue(undefined),
+      deleteSession: vi.fn().mockResolvedValue(undefined),
+    };
+    if (selector) return selector(mockState);
+    return mockState;
+  },
+}));
+
 describe('Layout', () => {
+  beforeEach(() => {
+    Element.prototype.scrollIntoView = vi.fn();
+  });
   test('renders sidebar and main content area', () => {
     render(
       <Layout>

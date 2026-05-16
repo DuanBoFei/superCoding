@@ -7,7 +7,8 @@ export async function fetchModels(): Promise<ModelInfo[]> {
   if (!response.ok) {
     throw new Error(`Failed to fetch models: ${response.status} ${response.statusText}`);
   }
-  return response.json() as Promise<ModelInfo[]>;
+  const json = await response.json() as { data: ModelInfo[] };
+  return json.data;
 }
 
 export async function createSession(projectId?: string): Promise<Session> {
@@ -19,7 +20,8 @@ export async function createSession(projectId?: string): Promise<Session> {
   if (!response.ok) {
     throw new Error(`Failed to create session: ${response.status} ${response.statusText}`);
   }
-  return response.json() as Promise<Session>;
+  const json = await response.json() as { data: Session };
+  return json.data;
 }
 
 export async function fetchSessions(): Promise<Session[]> {
@@ -27,7 +29,8 @@ export async function fetchSessions(): Promise<Session[]> {
   if (!response.ok) {
     throw new Error(`Failed to fetch sessions: ${response.status} ${response.statusText}`);
   }
-  return response.json() as Promise<Session[]>;
+  const json = await response.json() as { data: Session[] };
+  return json.data;
 }
 
 export async function fetchSession(id: string): Promise<Session & { messages: Message[] }> {
@@ -35,7 +38,8 @@ export async function fetchSession(id: string): Promise<Session & { messages: Me
   if (!response.ok) {
     throw new Error(`Failed to fetch session: ${response.status} ${response.statusText}`);
   }
-  return response.json() as Promise<Session & { messages: Message[] }>;
+  const json = await response.json() as { data: Session & { messages: Message[] } };
+  return json.data;
 }
 
 export async function deleteSession(id: string): Promise<void> {

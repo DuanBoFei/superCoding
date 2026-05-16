@@ -1,9 +1,6 @@
 import { Routes, Route } from 'react-router-dom';
 import { Layout } from './components/layout/Layout.js';
-
-function ChatView() {
-  return <div className="p-8 text-gray-700">Chat</div>;
-}
+import { ChatView } from './components/chat/ChatView.js';
 
 function NotFound() {
   return (
